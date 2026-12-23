@@ -10,6 +10,11 @@ class Country < TestResource
 
 end
 
+class Region < TestResource
+  belongs_to :country
+  custom_endpoint :import, on: :collection, request_method: :post
+end
+
 class Pet < TestResource
   self.site = "http://example.com/"
   self.route_format = :dasherized_route
@@ -58,6 +63,78 @@ class CustomEndpointTest < Minitest::Test
       name: 'Belgium'
     })
     assert(country.publish)
+  end
+
+  def test_scoped_collection_get
+    scope = Country.includes(:regions).select(:name, :regions)
+    request = stub_request(:get, 'http://example.com/countries/autocomplete')
+      .with(query: {'include' => 'regions', 'fields' => {'countries' => 'name,regions'}, 'starts_with' => 'bel'})
+      .to_return(headers: {content_type: 'application/vnd.api+json'}, body: {data: []}.to_json)
+
+    assert_respond_to scope, :autocomplete
+    scope.autocomplete(starts_with: 'bel')
+
+    assert_requested request
+  end
+
+  def test_scoped_collection_post
+    body = {data: {type: 'countries', attributes: {name: 'Belgium'}}}
+    request = stub_request(:post, 'http://example.com/countries/import')
+      .with(query: {'include' => 'regions', 'fields' => {'countries' => 'name'}}, body: body.to_json)
+      .to_return(headers: {content_type: 'application/vnd.api+json'}, body: {data: []}.to_json)
+
+    Country.includes(:regions).select(:name).import(body)
+
+    assert_requested request
+  end
+
+  def test_scoped_nested_collection_post_keeps_path_params_out_of_query_and_body
+    body = {data: {type: 'regions', attributes: {name: 'Flanders'}}}
+    request = stub_request(:post, 'http://example.com/countries/1/regions/import')
+      .with(query: {'fields' => {'regions' => 'name'}}, body: body.to_json)
+      .to_return(headers: {content_type: 'application/vnd.api+json'}, body: {data: []}.to_json)
+
+    Region.where(country_id: '1').select(:name).import(body)
+
+    assert_requested request
+  end
+
+  def test_member_put_uses_request_includes_and_select
+    country = Country.new(id: '1').request_includes(:regions).request_select(:name)
+    request = stub_request(:put, 'http://example.com/countries/1/verify')
+      .with(query: {'include' => 'regions', 'fields' => {'countries' => 'name'}}, body: {foo: 'bar'}.to_json)
+      .to_return(headers: {content_type: 'application/vnd.api+json'}, body: {data: []}.to_json)
+
+    country.verify(foo: 'bar')
+
+    assert_requested request
+    assert_nil country.request_params.to_params
+  end
+
+  def test_member_endpoint_respects_keep_request_params
+    with_altered_config(Country, keep_request_params: true) do
+      country = Country.new(id: '1').request_includes(:regions).request_select(:name)
+      stub_request(:post, 'http://example.com/countries/1/publish')
+        .with(query: {'include' => 'regions', 'fields' => {'countries' => 'name'}})
+        .to_return(headers: {content_type: 'application/vnd.api+json'}, body: {data: []}.to_json)
+
+      country.publish
+
+      assert_equal({include: 'regions', fields: {countries: 'name'}}, country.request_params.to_params)
+    end
+  end
+
+  def test_failed_member_endpoint_keeps_request_params
+    country = Country.new(id: '1').request_includes(:regions)
+    stub_request(:put, 'http://example.com/countries/1/verify')
+      .with(query: {'include' => 'regions'})
+      .to_return(status: 422, headers: {content_type: 'application/vnd.api+json'},
+                 body: {errors: [{detail: 'Could not verify'}]}.to_json)
+
+    result = country.verify(foo: 'bar')
+
+    assert result.has_errors?
+    assert_equal({include: 'regions'}, country.request_params.to_params)
   end
 
   def test_collection_post_with_separate_query_params

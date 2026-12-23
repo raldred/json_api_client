@@ -225,6 +225,25 @@ user = MyApi::User.find(1).first
 user.verify(foo: 'bar')
 ```
 
+On collection endpoints, chain `includes` and `select` just as you would for a
+regular query:
+
+```ruby
+# GET /users/search?include=profile&fields[users]=name,profile&name=Jeff
+MyApi::User.includes(:profile).select(:name, :profile).search(name: 'Jeff')
+```
+
+On member endpoints, use `request_includes` and `request_select` just as you
+would before saving a resource:
+
+```ruby
+# PUT /users/1/verify?include=profile&fields[users]=name, with {"foo":"bar"} in the body
+user.request_includes(:profile).request_select(:name).verify(foo: 'bar')
+```
+
+As with `save`, a successful member request clears these settings unless
+`keep_request_params` is enabled.
+
 Custom POST, PATCH, and PUT endpoints take the body as the first argument and
 can take a separate query hash as the second argument. This works for both
 collection and member endpoints. For example:

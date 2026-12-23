@@ -48,7 +48,7 @@ module JsonApiClient
         request_method = options.fetch(:request_method, :get).to_sym
         query_params = options[:query_params]
         if [:get, :delete].include?(request_method)
-          request(request_method, path, params: query_params ? params.merge(query_params) : params)
+          request(request_method, path, params: query_params ? params.with_indifferent_access.deep_merge(query_params) : params)
         else
           request(request_method, path, params: query_params, body: params)
         end

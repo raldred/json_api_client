@@ -45,6 +45,10 @@ module JsonApiClient
                     instance_writer: false,
                     default: false
 
+    class_attribute :_collection_endpoints,
+                    instance_accessor: false,
+                    default: {}
+
     self.primary_key          = :id
     self.parser               = Parsers::Parser
     self.paginator            = Paginating::Paginator
@@ -264,6 +268,7 @@ module JsonApiClient
           self
         end
         endpoint_name = _name_for_route_format(name)
+        self._collection_endpoints = _collection_endpoints.merge(name.to_sym => options.fetch(:request_method, :get).to_sym)
         metaclass.instance_eval do
           define_method(name) do |params = nil, query_params = nil|
             request_options = query_params ? options.merge(query_params: query_params) : options
@@ -280,9 +285,15 @@ module JsonApiClient
       def member_endpoint(name, options = {})
         endpoint_name = self._name_for_route_format(name)
         define_method name do |params = nil, query_params = nil|
+          configured_query = request_params.to_params
+          if configured_query
+            query_params = configured_query.with_indifferent_access.deep_merge(query_params || {})
+          end
           request_options = query_params ? options.merge(query_params: query_params) : options
-          request_params = (params || {}).merge(self.class.primary_key => attributes.fetch(self.class.primary_key))
-          self.class.requestor.custom(endpoint_name, request_options, request_params)
+          endpoint_params = (params || {}).merge(self.class.primary_key => attributes.fetch(self.class.primary_key))
+          result = self.class.requestor.custom(endpoint_name, request_options, endpoint_params)
+          request_params.clear if configured_query && !self.class.keep_request_params && !result.has_errors?
+          result
         end
       end
 

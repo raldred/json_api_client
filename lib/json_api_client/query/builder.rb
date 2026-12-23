@@ -106,7 +106,15 @@ module JsonApiClient
       end
 
       def method_missing(method_name, *args, &block)
+        if (request_method = klass._collection_endpoints[method_name]) && klass.respond_to?(method_name)
+          return _call_collection_endpoint(method_name, request_method, *args)
+        end
+
         to_a.send(method_name, *args, &block)
+      end
+
+      def respond_to_missing?(method_name, include_private = false)
+        (klass._collection_endpoints.key?(method_name) && klass.respond_to?(method_name)) || super
       end
 
       def hash
@@ -130,6 +138,19 @@ module JsonApiClient
       end
 
       private
+
+      def _call_collection_endpoint(name, request_method, request_params = nil, query_params = nil)
+        scoped_params = params.with_indifferent_access
+        if [:get, :delete].include?(request_method)
+          request_params = scoped_params.deep_merge(request_params || {})
+        else
+          path = scoped_params.delete(:path)
+          request_params = {path: path}.merge(request_params || {}) if path
+          query_params = scoped_params.deep_merge(query_params || {})
+        end
+
+        klass.public_send(name, request_params, query_params)
+      end
 
       def _new_scope( opts = {} )
         self.class.new( @klass,
