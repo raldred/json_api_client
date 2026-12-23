@@ -237,11 +237,7 @@ module JsonApiClient
 
       protected
 
-      # Declares a collection endpoint on the class or a member endpoint on an instance.
-      # Collection endpoints use the query builder's scope; member endpoints use the
-      # instance's request settings, such as request_includes and request_select.
-      # The first hash goes in the query for GET/DELETE and in the body otherwise.
-      # An optional second hash supplies explicit query parameters.
+      # Declares a new class/instance method that acts on the collection/member
       #
       # @param name [Symbol] the name of the endpoint
       # @param options [Hash] endpoint options
