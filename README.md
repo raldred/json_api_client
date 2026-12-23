@@ -220,10 +220,25 @@ end
 MyApi::User.search(name: 'Jeff')
 # => <ResultSet of MyApi::User instances>
 
-user = MyApi::User.find(1)
-# makes PUT request to /users/1/verify?foo=bar
+user = MyApi::User.find(1).first
+# makes PUT request to /users/1/verify with {"foo":"bar"} in the body
 user.verify(foo: 'bar')
 ```
+
+Custom POST, PATCH, and PUT endpoints take the body as the first argument and
+can take a separate query hash as the second argument. This works for both
+collection and member endpoints. For example:
+
+```ruby
+# PUT /users/1/verify?include=profile&fields[users]=name,profile
+query = MyApi::User.includes(:profile).select(:name, :profile).params
+body = {data: {type: 'users', id: '1', attributes: {verified: true}}}
+user.verify(body, query)
+```
+
+You can also pass the query hash directly, such as
+`{include: 'profile', fields: {users: 'name,profile'}}`. For custom GET and DELETE
+endpoints, the first hash is still sent as query parameters.
 
 ## Fetching Includes
 
@@ -243,7 +258,7 @@ article = Article.new(title: 'New one').request_includes(:author, :comments => :
 article.save
 
 # makes PATCH request to /articles/1?include=author,comments.author
-article = Article.find(1)
+article = Article.find(1).first
 article.title = 'Changed'
 article.request_includes(:author, :comments => :author)
 article.save
@@ -277,13 +292,13 @@ article.created_at
 article = Article.select("title", "body",{comments: 'tag'}).first
 
 # makes POST request to /articles?fields[articles]=title,body&fields[comments]=tag
-article = Article.new(title: 'New one').request_select(:title, :body, comments: 'tag')
+article = Article.new(title: 'New one').request_select(:title, :body, comments: [:tag])
 article.save
 
 # makes PATCH request to /articles/1?fields[articles]=title,body&fields[comments]=tag
-article = Article.find(1)
+article = Article.find(1).first
 article.title = 'Changed'
-article.request_select(:title, :body, comments: 'tag')
+article.request_select(:title, :body, comments: [:tag])
 article.save
 
 # request fields will be cleared if response is successful

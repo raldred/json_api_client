@@ -46,8 +46,12 @@ module JsonApiClient
         params.delete(klass.primary_key)
         path = File.join(path, method_name.to_s)
         request_method = options.fetch(:request_method, :get).to_sym
-        query_params, body_params = [:get, :delete].include?(request_method) ? [params, nil] : [nil, params]
-        request(request_method, path, params: query_params, body: body_params)
+        query_params = options[:query_params]
+        if [:get, :delete].include?(request_method)
+          request(request_method, path, params: query_params ? params.merge(query_params) : params)
+        else
+          request(request_method, path, params: query_params, body: params)
+        end
       end
 
       protected

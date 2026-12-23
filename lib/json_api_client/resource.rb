@@ -233,7 +233,9 @@ module JsonApiClient
 
       protected
 
-      # Declares a new class/instance method that acts on the collection/member
+      # Declares a new class/instance method that acts on the collection/member.
+      # The generated method accepts the existing request hash and an optional
+      # second hash of query parameters.
       #
       # @param name [Symbol] the name of the endpoint
       # @param options [Hash] endpoint options
@@ -263,9 +265,9 @@ module JsonApiClient
         end
         endpoint_name = _name_for_route_format(name)
         metaclass.instance_eval do
-          define_method(name) do |*params|
-            request_params = params.first || {}
-            requestor.custom(endpoint_name, options, request_params)
+          define_method(name) do |params = nil, query_params = nil|
+            request_options = query_params ? options.merge(query_params: query_params) : options
+            requestor.custom(endpoint_name, request_options, (params || {}).dup)
           end
         end
       end
@@ -277,10 +279,10 @@ module JsonApiClient
       # @option options [Symbol] :request_method The request method (:get, :post, etc)
       def member_endpoint(name, options = {})
         endpoint_name = self._name_for_route_format(name)
-        define_method name do |*params|
-          request_params = params.first || {}
-          request_params[self.class.primary_key] = attributes.fetch(self.class.primary_key)
-          self.class.requestor.custom(endpoint_name, options, request_params)
+        define_method name do |params = nil, query_params = nil|
+          request_options = query_params ? options.merge(query_params: query_params) : options
+          request_params = (params || {}).merge(self.class.primary_key => attributes.fetch(self.class.primary_key))
+          self.class.requestor.custom(endpoint_name, request_options, request_params)
         end
       end
 
