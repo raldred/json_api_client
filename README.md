@@ -244,20 +244,8 @@ user.request_includes(:profile).request_select(:name).verify(foo: 'bar')
 As with `save`, a successful member request clears these settings unless
 `keep_request_params` is enabled.
 
-Custom POST, PATCH, and PUT endpoints take the body as the first argument and
-can take a separate query hash as the second argument. This works for both
-collection and member endpoints. For example:
-
-```ruby
-# PUT /users/1/verify?include=profile&fields[users]=name,profile
-query = MyApi::User.includes(:profile).select(:name, :profile).params
-body = {data: {type: 'users', id: '1', attributes: {verified: true}}}
-user.verify(body, query)
-```
-
-You can also pass the query hash directly, such as
-`{include: 'profile', fields: {users: 'name,profile'}}`. For custom GET and DELETE
-endpoints, the first hash is still sent as query parameters.
+To pass query parameters explicitly on a custom write, use a second hash:
+`user.verify({foo: 'bar'}, {include: 'profile', fields: {users: 'name'}})`.
 
 ## Fetching Includes
 
@@ -277,7 +265,7 @@ article = Article.new(title: 'New one').request_includes(:author, :comments => :
 article.save
 
 # makes PATCH request to /articles/1?include=author,comments.author
-article = Article.find(1).first
+article = Article.find(1)
 article.title = 'Changed'
 article.request_includes(:author, :comments => :author)
 article.save
@@ -311,13 +299,13 @@ article.created_at
 article = Article.select("title", "body",{comments: 'tag'}).first
 
 # makes POST request to /articles?fields[articles]=title,body&fields[comments]=tag
-article = Article.new(title: 'New one').request_select(:title, :body, comments: [:tag])
+article = Article.new(title: 'New one').request_select(:title, :body, comments: 'tag')
 article.save
 
 # makes PATCH request to /articles/1?fields[articles]=title,body&fields[comments]=tag
-article = Article.find(1).first
+article = Article.find(1)
 article.title = 'Changed'
-article.request_select(:title, :body, comments: [:tag])
+article.request_select(:title, :body, comments: 'tag')
 article.save
 
 # request fields will be cleared if response is successful
