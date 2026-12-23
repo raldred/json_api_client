@@ -4,6 +4,9 @@ class Country < TestResource
 
   custom_endpoint :autocomplete, on: :collection, request_method: :get
   custom_endpoint :publish, on: :member, request_method: :post
+  custom_endpoint :import, on: :collection, request_method: :post
+  custom_endpoint :revise, on: :member, request_method: :patch
+  custom_endpoint :verify, on: :member, request_method: :put
 
 end
 
@@ -55,6 +58,41 @@ class CustomEndpointTest < Minitest::Test
       name: 'Belgium'
     })
     assert(country.publish)
+  end
+
+  def test_collection_post_with_separate_query_params
+    body = {data: {type: 'countries', attributes: {name: 'Belgium'}}}
+    query = Country.includes(:regions).select(:name, regions: [:code]).params
+    request = stub_request(:post, 'http://example.com/countries/import')
+      .with(query: {'include' => 'regions', 'fields' => {'countries' => 'name', 'regions' => 'code'}},
+            body: body.to_json)
+      .to_return(headers: {content_type: 'application/vnd.api+json'}, body: {data: []}.to_json)
+
+    Country.import(body, query)
+
+    assert_requested request
+  end
+
+  def test_member_patch_with_separate_query_params
+    body = {data: {id: '1', type: 'countries', attributes: {name: 'Belgium'}}}.freeze
+    query = {include: 'regions', fields: {countries: 'name'}}
+    request = stub_request(:patch, 'http://example.com/countries/1/revise')
+      .with(query: {'include' => 'regions', 'fields' => {'countries' => 'name'}}, body: body.to_json)
+      .to_return(headers: {content_type: 'application/vnd.api+json'}, body: {data: []}.to_json)
+
+    Country.new(id: '1').revise(body, query)
+
+    assert_requested request
+  end
+
+  def test_member_put_still_sends_a_single_hash_as_the_body
+    request = stub_request(:put, 'http://example.com/countries/1/verify')
+      .with(body: {foo: 'bar', include: 'regions'}.to_json)
+      .to_return(headers: {content_type: 'application/vnd.api+json'}, body: {data: []}.to_json)
+
+    Country.new(id: '1').verify(foo: 'bar', include: 'regions')
+
+    assert_requested request
   end
 
   def test_collection_methods_should_not_add_methods_to_all_classes
